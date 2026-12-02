@@ -16,4 +16,5 @@ public interface HrUserRepository extends JpaRepository<HrUser, Long> {
     boolean existsByEmail(String email);
 
     List<HrUser> findByStatusOrderByCreatedAtDesc(String status);
+    
 }

@@ -6,12 +6,18 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import com.hrportal.dto.JobRequest;
 import com.hrportal.dto.JobResponse;
 import com.hrportal.service.JobService;
 
+/**
+ * REST controller for managing job postings.
+ * HR users can create, update and close their own jobs.
+ * Public users can view and search open jobs.
+ */
 @RestController
 @RequestMapping("/api/jobs")
 @CrossOrigin(origins = "http://localhost:5173")
@@ -23,12 +29,15 @@ public class JobController {
         this.jobService = jobService;
     }
 
-    // CREATE JOB
+    // CREATE JOB - Logged-in HR
     @PostMapping
     public ResponseEntity<JobResponse> createJob(
-            @RequestBody JobRequest request) {
+            @RequestBody JobRequest request,
+            Authentication authentication) {
 
-        JobResponse response = jobService.createJob(request);
+        String hrEmail = authentication.getName();
+
+        JobResponse response = jobService.createJob(hrEmail, request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -36,7 +45,6 @@ public class JobController {
     // GET ALL OPEN JOBS
     @GetMapping
     public ResponseEntity<List<JobResponse>> getAllJobs() {
-
         return ResponseEntity.ok(jobService.getAllJobs());
     }
 
@@ -48,21 +56,29 @@ public class JobController {
         return ResponseEntity.ok(jobService.getJobById(id));
     }
 
-    // UPDATE JOB
+    // UPDATE JOB - Only job owner HR
     @PutMapping("/{id}")
     public ResponseEntity<JobResponse> updateJob(
             @PathVariable Long id,
-            @RequestBody JobRequest request) {
+            @RequestBody JobRequest request,
+            Authentication authentication) {
 
-        return ResponseEntity.ok(jobService.updateJob(id, request));
+        String hrEmail = authentication.getName();
+
+        return ResponseEntity.ok(
+                jobService.updateJob(id, hrEmail, request));
     }
 
-    // CLOSE JOB
+    // CLOSE JOB - Only job owner HR
     @PatchMapping("/{id}/close")
     public ResponseEntity<String> closeJob(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            Authentication authentication) {
 
-        return ResponseEntity.ok(jobService.closeJob(id));
+        String hrEmail = authentication.getName();
+
+        return ResponseEntity.ok(
+                jobService.closeJob(id, hrEmail));
     }
 
     // SEARCH JOBS

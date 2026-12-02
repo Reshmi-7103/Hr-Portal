@@ -15,23 +15,46 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.hrportal.dto.JobRequest;
 import com.hrportal.dto.JobResponse;
+import com.hrportal.entity.HrUser;
 import com.hrportal.entity.Job;
+import com.hrportal.repository.HrUserRepository;
 import com.hrportal.repository.JobRepository;
 
+/**
+ * Service for managing job postings.
+ *
+ * Handles job creation, updates, closure, validation,
+ * searching, filtering, pagination and HR ownership.
+ */
 @Service
 public class JobService {
 
     private final JobRepository jobRepository;
+    private final HrUserRepository hrUserRepository;
 
-    public JobService(JobRepository jobRepository) {
+    /**
+     * Constructor-based dependency injection.
+     */
+    public JobService(
+            JobRepository jobRepository,
+            HrUserRepository hrUserRepository) {
+
         this.jobRepository = jobRepository;
+        this.hrUserRepository = hrUserRepository;
     }
 
-    // CREATE JOB
+    /**
+     * CREATE JOB
+     *
+     * Saves the authenticated HR user as the job owner.
+     */
     @Transactional
-    public JobResponse createJob(JobRequest request) {
+    public JobResponse createJob(String hrEmail, JobRequest request) {
 
         validateRequest(request);
+
+        // Identify the HR user creating the job.
+        HrUser hrUser = getHrUserByEmail(hrEmail);
 
         Job job = new Job();
 
@@ -46,6 +69,9 @@ public class JobService {
         job.setApplicationDeadline(request.getApplicationDeadline());
         job.setExperienceRequired(request.getExperienceRequired());
 
+        // Save the HR owner of this job.
+        job.setHrUser(hrUser);
+
         // Save the technical skills required for this job.
         job.setRequiredSkills(cleanSkills(request.getRequiredSkills()));
 
@@ -56,7 +82,9 @@ public class JobService {
         return mapToResponse(savedJob);
     }
 
-    // GET ALL OPEN JOBS
+    /**
+     * GET ALL OPEN JOBS
+     */
     @Transactional(readOnly = true)
     public List<JobResponse> getAllJobs() {
 
@@ -66,7 +94,9 @@ public class JobService {
                 .toList();
     }
 
-    // GET JOB BY ID
+    /**
+     * GET JOB BY ID
+     */
     @Transactional(readOnly = true)
     public JobResponse getJobById(Long id) {
 
@@ -77,15 +107,26 @@ public class JobService {
         return mapToResponse(job);
     }
 
-    // UPDATE JOB
+    /**
+     * UPDATE JOB
+     *
+     * Only the HR user who created the job can update it.
+     */
     @Transactional
-    public JobResponse updateJob(Long id, JobRequest request) {
+    public JobResponse updateJob(
+            Long id,
+            String hrEmail,
+            JobRequest request) {
 
         validateRequest(request);
+
+        HrUser hrUser = getHrUserByEmail(hrEmail);
 
         Job job = jobRepository.findById(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Job not found."));
+
+        validateJobOwnership(job, hrUser);
 
         if (!"OPEN".equals(job.getStatus())) {
             throw new IllegalArgumentException(
@@ -103,7 +144,7 @@ public class JobService {
         job.setApplicationDeadline(request.getApplicationDeadline());
         job.setExperienceRequired(request.getExperienceRequired());
 
-        // Update the required skills whenever the job is updated.
+        // Update the required skills.
         job.setRequiredSkills(cleanSkills(request.getRequiredSkills()));
 
         Job updatedJob = jobRepository.save(job);
@@ -111,13 +152,21 @@ public class JobService {
         return mapToResponse(updatedJob);
     }
 
-    // CLOSE JOB
+    /**
+     * CLOSE JOB
+     *
+     * Only the HR user who created the job can close it.
+     */
     @Transactional
-    public String closeJob(Long id) {
+    public String closeJob(Long id, String hrEmail) {
+
+        HrUser hrUser = getHrUserByEmail(hrEmail);
 
         Job job = jobRepository.findById(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Job not found."));
+
+        validateJobOwnership(job, hrUser);
 
         if (!"OPEN".equals(job.getStatus())) {
             throw new IllegalArgumentException(
@@ -131,7 +180,9 @@ public class JobService {
         return "Job closed successfully.";
     }
 
-    // SEARCH JOB BY TITLE
+    /**
+     * SEARCH JOB BY TITLE
+     */
     @Transactional(readOnly = true)
     public List<JobResponse> searchJobs(String keyword) {
 
@@ -148,7 +199,9 @@ public class JobService {
                 .toList();
     }
 
-    // FILTER BY DEPARTMENT
+    /**
+     * FILTER BY DEPARTMENT
+     */
     @Transactional(readOnly = true)
     public List<JobResponse> filterByDepartment(String department) {
 
@@ -165,9 +218,12 @@ public class JobService {
                 .toList();
     }
 
-    // FILTER BY EMPLOYMENT TYPE
+    /**
+     * FILTER BY EMPLOYMENT TYPE
+     */
     @Transactional(readOnly = true)
-    public List<JobResponse> filterByEmploymentType(String employmentType) {
+    public List<JobResponse> filterByEmploymentType(
+            String employmentType) {
 
         if (employmentType == null || employmentType.isBlank()) {
             throw new IllegalArgumentException(
@@ -182,7 +238,9 @@ public class JobService {
                 .toList();
     }
 
-    // PAGINATION AND SORTING
+    /**
+     * PAGINATION AND SORTING
+     */
     @Transactional(readOnly = true)
     public Page<JobResponse> getJobsWithPagination(
             int page,
@@ -232,7 +290,42 @@ public class JobService {
                 .map(this::mapToResponse);
     }
 
-    // VALIDATION
+    /**
+     * Find an HR user using the authenticated email.
+     */
+    private HrUser getHrUserByEmail(String hrEmail) {
+
+        if (hrEmail == null || hrEmail.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Authenticated HR email is required.");
+        }
+
+        HrUser hrUser = hrUserRepository.findByEmail(hrEmail.trim());
+
+        if (hrUser == null) {
+            throw new IllegalArgumentException(
+                    "HR account not found.");
+        }
+
+        return hrUser;
+    }
+
+    /**
+     * Verify that the requested job belongs to the authenticated HR.
+     */
+    private void validateJobOwnership(Job job, HrUser hrUser) {
+
+        if (job.getHrUser() == null
+                || !job.getHrUser().getId().equals(hrUser.getId())) {
+
+            throw new IllegalStateException(
+                    "You are not authorized to manage this job.");
+        }
+    }
+
+    /**
+     * VALIDATION
+     */
     private void validateRequest(JobRequest request) {
 
         if (request == null
@@ -280,7 +373,9 @@ public class JobService {
         }
     }
 
-    // REMOVE BLANK AND DUPLICATE SKILLS.
+    /**
+     * REMOVE BLANK AND DUPLICATE SKILLS.
+     */
     private List<String> cleanSkills(List<String> skills) {
 
         if (skills == null || skills.isEmpty()) {
@@ -299,7 +394,9 @@ public class JobService {
         return new ArrayList<>(uniqueSkills);
     }
 
-    // ENTITY TO RESPONSE DTO
+    /**
+     * ENTITY TO RESPONSE DTO
+     */
     private JobResponse mapToResponse(Job job) {
 
         return new JobResponse(

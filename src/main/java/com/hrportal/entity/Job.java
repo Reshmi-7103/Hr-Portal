@@ -16,9 +16,16 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+/**
+ * Entity representing job openings created by HR users.
+ *
+ * Each job belongs to one HR user.
+ * One HR user can create multiple jobs.
+ */
 @Entity
 @Table(name = "jobs")
 public class Job {
@@ -49,7 +56,13 @@ public class Job {
 
     private String experienceRequired;
 
-    // Stores the technical skills required for this job.
+    // HR user who created this job.
+    // Nullable to preserve previously created jobs.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hr_user_id", nullable = true)
+    private HrUser hrUser;
+
+    // Stores technical skills required for this job.
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
         name = "job_required_skills",
@@ -62,6 +75,9 @@ public class Job {
 
     private LocalDateTime createdAt;
 
+    /**
+     * Automatically sets creation timestamp.
+     */
     @PrePersist
     public void onCreate() {
         this.createdAt = LocalDateTime.now();
@@ -156,6 +172,14 @@ public class Job {
 
     public void setExperienceRequired(String experienceRequired) {
         this.experienceRequired = experienceRequired;
+    }
+
+    public HrUser getHrUser() {
+        return hrUser;
+    }
+
+    public void setHrUser(HrUser hrUser) {
+        this.hrUser = hrUser;
     }
 
     public List<String> getRequiredSkills() {
