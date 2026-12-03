@@ -55,6 +55,25 @@ public class HrApplicationController {
     }
 
     /**
+     * Get complete details of a single application.
+     * Only the HR who posted the associated job can access it.
+     */
+    @GetMapping("/{applicationId}")
+    public ResponseEntity<JobApplicationResponse> getApplicationDetails(
+            @PathVariable Long applicationId,
+            Authentication authentication) {
+
+        String hrEmail = authentication.getName();
+
+        JobApplicationResponse application =
+                jobApplicationService.getApplicationDetailsForHr(
+                        applicationId,
+                        hrEmail);
+
+        return ResponseEntity.ok(application);
+    }
+
+    /**
      * Search and filter applications belonging to the authenticated HR.
      */
     @GetMapping("/search")

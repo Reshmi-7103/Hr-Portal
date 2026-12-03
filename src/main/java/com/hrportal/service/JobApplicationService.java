@@ -224,6 +224,56 @@ public class JobApplicationService {
                 .map(this::mapToHrResponse)
                 .collect(Collectors.toList());
     }
+    
+    /**
+     * Fetch a single application belonging to the authenticated HR.
+     *
+     * Verifies HR ownership before returning application details.
+     */
+    @Transactional(readOnly = true)
+    public JobApplicationResponse getApplicationDetailsForHr(
+            Long applicationId,
+            String hrEmail) {
+
+        // Validate application ID.
+        if (applicationId == null || applicationId <= 0) {
+            throw new IllegalArgumentException(
+                    "Valid application ID is required.");
+        }
+
+        // Validate authenticated HR email.
+        if (hrEmail == null || hrEmail.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Authenticated HR email is required.");
+        }
+
+        // Find the authenticated HR account.
+        HrUser hrUser = hrUserRepository.findByEmail(hrEmail.trim());
+
+        if (hrUser == null) {
+            throw new IllegalArgumentException(
+                    "HR account not found.");
+        }
+
+        // Find the requested application.
+        JobApplication application = jobApplicationRepository
+                .findById(applicationId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Job application not found."));
+
+        // Verify that the application belongs to this HR's job.
+        Job job = application.getJob();
+
+        if (job.getHrUser() == null
+                || !job.getHrUser().getId().equals(hrUser.getId())) {
+            throw new IllegalStateException(
+                    "You are not authorized to view this application.");
+        }
+
+        // Return complete HR application details.
+        return mapToHrResponse(application);
+    }
 
     /**
      * Search and filter applications belonging to the authenticated HR.

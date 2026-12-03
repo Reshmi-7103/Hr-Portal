@@ -80,6 +80,14 @@ public class SecurityConfig {
                 .requestMatchers("/api/employees/**")
                 .hasRole("HR")
 
+                // Candidate-only interview viewing API
+                .requestMatchers("/api/interviews/candidate")
+                .hasRole("CANDIDATE")
+
+                // HR-only interview management APIs
+                .requestMatchers("/api/interviews/**")
+                .hasRole("HR")
+
                 // HR-only dashboard and management APIs
                 .requestMatchers("/api/hr/**")
                 .hasRole("HR")
