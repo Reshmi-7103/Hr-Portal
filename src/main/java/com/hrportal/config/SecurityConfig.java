@@ -68,6 +68,11 @@ public class SecurityConfig {
                     "/api/candidates/login"
                 ).permitAll()
 
+                // Public Employee activation and login APIs
+                .requestMatchers(
+                    "/api/employee-auth/**"
+                ).permitAll()
+
                 // Public job listing APIs
                 .requestMatchers(HttpMethod.GET, "/api/jobs/**")
                 .permitAll()
@@ -79,6 +84,10 @@ public class SecurityConfig {
                 // HR-only employee management APIs
                 .requestMatchers("/api/employees/**")
                 .hasRole("HR")
+
+                // Employee-only portal APIs
+                .requestMatchers("/api/employee/**")
+                .hasRole("EMPLOYEE")
 
                 // Candidate-only interview viewing API
                 .requestMatchers("/api/interviews/candidate")

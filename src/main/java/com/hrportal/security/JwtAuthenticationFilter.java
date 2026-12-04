@@ -2,6 +2,7 @@
 package com.hrportal.security;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -9,6 +10,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.hrportal.entity.Employee;
+import com.hrportal.repository.EmployeeRepository;
 import com.hrportal.service.JwtService;
 
 import jakarta.servlet.FilterChain;
@@ -16,15 +19,22 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.util.List;
-
+/**
+ * Validates JWT tokens and sets authenticated user details.
+ * Also verifies that employee accounts are still active.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final EmployeeRepository employeeRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            EmployeeRepository employeeRepository) {
+
         this.jwtService = jwtService;
+        this.employeeRepository = employeeRepository;
     }
 
     @Override
@@ -34,6 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
+        // Read the Authorization header.
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -41,6 +52,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        // Extract JWT token.
         String token = authHeader.substring(7);
 
         try {
@@ -53,11 +65,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             .getAuthentication() == null
                     && jwtService.isTokenValid(token, email)) {
 
+                // Verify employee account status before authentication.
+                if ("EMPLOYEE".equalsIgnoreCase(role)) {
+
+                    Employee employee =
+                            employeeRepository.findByEmail(email);
+
+                    if (employee == null
+                            || !"ACTIVE".equalsIgnoreCase(
+                                    employee.getStatus())) {
+
+                        SecurityContextHolder.clearContext();
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
+                }
+
+                // Create authenticated user with the corresponding role.
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
                                 email,
                                 null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                                List.of(
+                                    new SimpleGrantedAuthority(
+                                        "ROLE_" + role.toUpperCase()
+                                    )
+                                )
                         );
 
                 SecurityContextHolder.getContext()
@@ -65,6 +98,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
         } catch (Exception exception) {
+
+            // Reject invalid or expired JWT tokens.
             SecurityContextHolder.clearContext();
         }
 

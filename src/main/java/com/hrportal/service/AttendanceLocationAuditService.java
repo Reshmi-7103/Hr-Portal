@@ -1,3 +1,4 @@
+
 package com.hrportal.service;
 
 import org.springframework.stereotype.Service;
@@ -11,7 +12,10 @@ import com.hrportal.repository.AttendanceLocationAuditRepository;
 
 /**
  * Service for recording GPS verification attempts during attendance.
- * Audit records are saved independently of the attendance transaction.
+ *
+ * Successful attempts are saved in the attendance transaction.
+ * Failed attempts are saved independently so that they remain recorded
+ * even when the attendance operation is rejected.
  */
 @Service
 public class AttendanceLocationAuditService {
@@ -24,10 +28,10 @@ public class AttendanceLocationAuditService {
     }
 
     /**
-     * Saves a GPS verification attempt in an independent transaction.
-     * This ensures failed attempts are also recorded.
+     * Saves a successful GPS verification audit.
+     * Uses the existing attendance transaction.
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void saveAudit(
             Employee employee,
             Attendance attendance,
@@ -49,6 +53,35 @@ public class AttendanceLocationAuditService {
         audit.setLocationAccuracy(locationAccuracy);
         audit.setDistanceFromOffice(distanceFromOffice);
         audit.setVerificationSuccessful(verificationSuccessful);
+        audit.setFailureReason(failureReason);
+
+        auditRepository.save(audit);
+    }
+
+    /**
+     * Saves failed GPS verification attempts independently.
+     * No attendance record is linked because the operation failed.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveFailedAudit(
+            Employee employee,
+            String actionType,
+            Double latitude,
+            Double longitude,
+            Double locationAccuracy,
+            Double distanceFromOffice,
+            String failureReason) {
+
+        AttendanceLocationAudit audit = new AttendanceLocationAudit();
+
+        audit.setEmployee(employee);
+        audit.setAttendance(null);
+        audit.setActionType(actionType);
+        audit.setLatitude(latitude);
+        audit.setLongitude(longitude);
+        audit.setLocationAccuracy(locationAccuracy);
+        audit.setDistanceFromOffice(distanceFromOffice);
+        audit.setVerificationSuccessful(false);
         audit.setFailureReason(failureReason);
 
         auditRepository.save(audit);

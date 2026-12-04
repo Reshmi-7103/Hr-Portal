@@ -42,4 +42,19 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     boolean existsByEmployee_IdAndAttendanceDate(
             Long employeeId,
             LocalDate attendanceDate);
+
+    /**
+     * Retrieves all attendance records between two dates.
+     */
+    List<Attendance> findByAttendanceDateBetweenOrderByAttendanceDateDesc(
+            LocalDate startDate,
+            LocalDate endDate);
+
+    /**
+     * Retrieves one employee's attendance records between two dates.
+     */
+    List<Attendance> findByEmployee_IdAndAttendanceDateBetweenOrderByAttendanceDateDesc(
+            Long employeeId,
+            LocalDate startDate,
+            LocalDate endDate);
 }
