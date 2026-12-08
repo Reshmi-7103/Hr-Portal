@@ -1,4 +1,3 @@
-
 package com.hrportal.repository;
 
 import java.time.LocalDate;
