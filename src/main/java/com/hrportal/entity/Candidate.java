@@ -50,6 +50,8 @@ public class Candidate {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+    
+    private String profilePhotoUrl;
 
     public Candidate() {
     }
@@ -199,5 +201,13 @@ public class Candidate {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+    
+    public String getProfilePhotoUrl() {
+        return profilePhotoUrl;
+    }
+
+    public void setProfilePhotoUrl(String profilePhotoUrl) {
+        this.profilePhotoUrl = profilePhotoUrl;
     }
 }

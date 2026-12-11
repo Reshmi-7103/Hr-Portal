@@ -2,6 +2,7 @@
 package com.hrportal.dto;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * DTO used to return candidate profile information
@@ -11,37 +12,34 @@ import java.time.LocalDate;
  */
 public class CandidateProfileResponse {
 
-    // Candidate identification
     private Long id;
     private String fullName;
     private String email;
     private String phone;
 
-    // Personal information
     private LocalDate dateOfBirth;
     private String address;
     private String city;
 
-    // Educational information
     private String highestQualification;
     private String collegeName;
     private Integer passingYear;
 
-    // Professional information
     private String skills;
     private String experienceLevel;
 
-    // Account information
     private String accountStatus;
 
-    // Resume information
+    // Existing resume field preserved
     private String resumeUrl;
 
-    // Default constructor
+    // Profile information
+    private LocalDateTime createdAt;
+    private String profilePhotoUrl;
+
     public CandidateProfileResponse() {
     }
 
-    // Parameterized constructor
     public CandidateProfileResponse(
             Long id,
             String fullName,
@@ -56,7 +54,9 @@ public class CandidateProfileResponse {
             String skills,
             String experienceLevel,
             String accountStatus,
-            String resumeUrl) {
+            String resumeUrl,
+            LocalDateTime createdAt,
+            String profilePhotoUrl) {
 
         this.id = id;
         this.fullName = fullName;
@@ -72,9 +72,9 @@ public class CandidateProfileResponse {
         this.experienceLevel = experienceLevel;
         this.accountStatus = accountStatus;
         this.resumeUrl = resumeUrl;
+        this.createdAt = createdAt;
+        this.profilePhotoUrl = profilePhotoUrl;
     }
-
-    // Getters and Setters
 
     public Long getId() {
         return id;
@@ -186,5 +186,21 @@ public class CandidateProfileResponse {
 
     public void setResumeUrl(String resumeUrl) {
         this.resumeUrl = resumeUrl;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public String getProfilePhotoUrl() {
+        return profilePhotoUrl;
+    }
+
+    public void setProfilePhotoUrl(String profilePhotoUrl) {
+        this.profilePhotoUrl = profilePhotoUrl;
     }
 }
