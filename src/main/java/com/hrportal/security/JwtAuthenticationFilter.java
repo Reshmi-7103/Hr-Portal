@@ -11,7 +11,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.hrportal.entity.Employee;
+import com.hrportal.entity.HrUser;
 import com.hrportal.repository.EmployeeRepository;
+import com.hrportal.repository.HrUserRepository;
 import com.hrportal.service.JwtService;
 
 import jakarta.servlet.FilterChain;
@@ -19,22 +21,21 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/**
- * Validates JWT tokens and sets authenticated user details.
- * Also verifies that employee accounts are still active.
- */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final EmployeeRepository employeeRepository;
+    private final HrUserRepository hrUserRepository;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
-            EmployeeRepository employeeRepository) {
+            EmployeeRepository employeeRepository,
+            HrUserRepository hrUserRepository) {
 
         this.jwtService = jwtService;
         this.employeeRepository = employeeRepository;
+        this.hrUserRepository = hrUserRepository;
     }
 
     @Override
@@ -74,6 +75,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     if (employee == null
                             || !"ACTIVE".equalsIgnoreCase(
                                     employee.getStatus())) {
+
+                        SecurityContextHolder.clearContext();
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
+                }
+
+                // Verify HR account status before authentication.
+                if ("HR".equalsIgnoreCase(role)) {
+
+                    HrUser hr = hrUserRepository.findByEmail(email);
+
+                    if (hr == null
+                            || !"APPROVED".equalsIgnoreCase(hr.getStatus())
+                            || !hr.isActive()) {
 
                         SecurityContextHolder.clearContext();
                         filterChain.doFilter(request, response);

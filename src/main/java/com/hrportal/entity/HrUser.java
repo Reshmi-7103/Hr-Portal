@@ -38,6 +38,9 @@ public class HrUser {
 
     @Column(nullable = false)
     private String status = "PENDING";
+    
+    @Column(nullable = false)
+    private boolean active = true;
 
     private LocalDateTime createdAt;
 
@@ -131,4 +134,13 @@ public class HrUser {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
+    
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
 }
+
