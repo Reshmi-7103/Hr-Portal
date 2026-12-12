@@ -68,10 +68,13 @@ public class ResumeController {
 
     /**
      * Returns the complete resume history of the authenticated candidate.
+     * Supports both /resumes and /resumes/
      */
-    @GetMapping
+    @GetMapping({"", "/"})
     public ResponseEntity<List<ResumeResponse>> getMyResumes(
             Authentication authentication) {
+
+        System.out.println("========== RESUME CONTROLLER HIT ==========");
 
         String email = authentication.getName();
 
@@ -140,12 +143,10 @@ public class ResumeController {
 
         String email = authentication.getName();
 
-        // Extract text from the candidate's resume.
         String resumeText =
                 resumeTextExtractionService.extractResumeText(
                         email, resumeId);
 
-        // Identify technical skills from extracted text.
         List<String> skills =
                 resumeSkillExtractionService.extractSkills(resumeText);
 

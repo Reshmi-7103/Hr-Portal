@@ -93,6 +93,20 @@ public class JobService {
                 .map(this::mapToResponse)
                 .toList();
     }
+    
+    /**
+     * GET ALL JOBS POSTED BY LOGGED-IN HR
+     * Includes both OPEN and CLOSED jobs.
+     */
+    @Transactional(readOnly = true)
+    public List<JobResponse> getMyJobs(String hrEmail) {
+
+        return jobRepository
+                .findByHrUser_EmailOrderByCreatedAtDesc(hrEmail)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
 
     /**
      * GET JOB BY ID

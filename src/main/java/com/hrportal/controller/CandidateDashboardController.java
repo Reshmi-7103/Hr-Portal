@@ -1,6 +1,8 @@
 
 package com.hrportal.controller;
 
+import com.hrportal.dto.CandidateProfileUpdateRequest;
+
 import java.nio.file.Path;
 import java.util.Map;
 
@@ -22,74 +24,62 @@ import com.hrportal.service.HrProfilePhotoService;
 @CrossOrigin(origins = "http://localhost:5173")
 public class CandidateDashboardController {
 
-    private final CandidateDashboardService candidateDashboardService;
-    private final HrProfilePhotoService profilePhotoService;
+	private final CandidateDashboardService candidateDashboardService;
+	private final HrProfilePhotoService profilePhotoService;
 
-    public CandidateDashboardController(
-            CandidateDashboardService candidateDashboardService,
-            HrProfilePhotoService profilePhotoService) {
+	public CandidateDashboardController(CandidateDashboardService candidateDashboardService,
+			HrProfilePhotoService profilePhotoService) {
 
-        this.candidateDashboardService = candidateDashboardService;
-        this.profilePhotoService = profilePhotoService;
-    }
+		this.candidateDashboardService = candidateDashboardService;
+		this.profilePhotoService = profilePhotoService;
+	}
 
-    // Get logged-in candidate profile
-    @GetMapping("/profile")
-    public ResponseEntity<CandidateProfileResponse> getMyProfile(
-            Authentication authentication) {
+	// Get logged-in candidate profile
+	@GetMapping("/profile")
+	public ResponseEntity<CandidateProfileResponse> getMyProfile(Authentication authentication) {
 
-        CandidateProfileResponse response =
-                candidateDashboardService.getMyProfile(
-                        authentication.getName()
-                );
+		CandidateProfileResponse response = candidateDashboardService.getMyProfile(authentication.getName());
 
-        return ResponseEntity.ok(response);
-    }
+		return ResponseEntity.ok(response);
+	}
 
-    // Upload or change profile photo
-    @PostMapping("/profile/photo")
-    public ResponseEntity<Map<String, String>> uploadProfilePhoto(
-            @RequestParam("file") MultipartFile file,
-            Authentication authentication) {
+	// Update logged-in candidate profile
+	@PutMapping("/profile")
+	public ResponseEntity<CandidateProfileResponse> updateMyProfile(@RequestBody CandidateProfileUpdateRequest request,
+			Authentication authentication) {
 
-        String photoUrl =
-                candidateDashboardService.uploadMyProfilePhoto(
-                        authentication.getName(),
-                        file
-                );
+		CandidateProfileResponse response = candidateDashboardService.updateMyProfile(authentication.getName(),
+				request);
 
-        return ResponseEntity.ok(
-                Map.of(
-                        "message", "Profile photo uploaded successfully.",
-                        "profilePhotoUrl", photoUrl
-                )
-        );
-    }
+		return ResponseEntity.ok(response);
+	}
 
-    // Display saved profile photo
-    @GetMapping("/profile/photo/{filename}")
-    public ResponseEntity<Resource> getProfilePhoto(
-            @PathVariable String filename) throws Exception {
+	// Upload or change profile photo
+	@PostMapping("/profile/photo")
+	public ResponseEntity<Map<String, String>> uploadProfilePhoto(@RequestParam("file") MultipartFile file,
+			Authentication authentication) {
 
-        Path photoPath =
-                profilePhotoService.getProfilePhotoPath(filename);
+		String photoUrl = candidateDashboardService.uploadMyProfilePhoto(authentication.getName(), file);
 
-        Resource resource = new UrlResource(photoPath.toUri());
+		return ResponseEntity
+				.ok(Map.of("message", "Profile photo uploaded successfully.", "profilePhotoUrl", photoUrl));
+	}
 
-        if (!resource.exists() || !resource.isReadable()) {
-            return ResponseEntity.notFound().build();
-        }
+	// Display saved profile photo
+	@GetMapping("/profile/photo/{filename}")
+	public ResponseEntity<Resource> getProfilePhoto(@PathVariable String filename) throws Exception {
 
-        MediaType mediaType = filename.toLowerCase().endsWith(".png")
-                ? MediaType.IMAGE_PNG
-                : MediaType.IMAGE_JPEG;
+		Path photoPath = profilePhotoService.getProfilePhotoPath(filename);
 
-        return ResponseEntity.ok()
-                .contentType(mediaType)
-                .header(
-                        HttpHeaders.CONTENT_DISPOSITION,
-                        "inline; filename=\"" + filename + "\""
-                )
-                .body(resource);
-    }
+		Resource resource = new UrlResource(photoPath.toUri());
+
+		if (!resource.exists() || !resource.isReadable()) {
+			return ResponseEntity.notFound().build();
+		}
+
+		MediaType mediaType = filename.toLowerCase().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+
+		return ResponseEntity.ok().contentType(mediaType)
+				.header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"").body(resource);
+	}
 }

@@ -23,4 +23,6 @@ public interface JobRepository extends JpaRepository<Job, Long> {
 
     Page<Job> findByStatus(String status, Pageable pageable);
 
+    // Get all jobs posted by a particular HR, including OPEN and CLOSED jobs.
+    List<Job> findByHrUser_EmailOrderByCreatedAtDesc(String email);
 }

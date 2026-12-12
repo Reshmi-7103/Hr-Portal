@@ -190,13 +190,26 @@ public class ResumeUploadService {
     @Transactional(readOnly = true)
     public List<ResumeResponse> getMyResumes(String email) {
 
+        System.out.println("========== RESUME DEBUG START ==========");
+        System.out.println("Email received: " + email);
+
         Candidate candidate = findCandidate(email);
 
-        return resumeRepository
-                .findByCandidateIdOrderByUploadedAtDesc(candidate.getId())
-                .stream()
+        System.out.println("Candidate found: " + candidate.getId());
+
+        List<Resume> resumes = resumeRepository
+                .findByCandidateIdOrderByUploadedAtDesc(candidate.getId());
+
+        System.out.println("Total resumes: " + resumes.size());
+
+        List<ResumeResponse> response = resumes.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+
+        System.out.println("Resume response created successfully");
+        System.out.println("========== RESUME DEBUG END ==========");
+
+        return response;
     }
 
     /**

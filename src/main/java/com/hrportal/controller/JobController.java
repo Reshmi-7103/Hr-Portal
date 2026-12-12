@@ -47,9 +47,19 @@ public class JobController {
     public ResponseEntity<List<JobResponse>> getAllJobs() {
         return ResponseEntity.ok(jobService.getAllJobs());
     }
+    
+ // HR: Get only jobs created by logged-in HR
+    @GetMapping("/my-jobs")
+    public ResponseEntity<List<JobResponse>> getMyJobs(
+            Authentication authentication) {
 
-    // GET JOB BY ID
-    @GetMapping("/{id}")
+        String hrEmail = authentication.getName();
+
+        return ResponseEntity.ok(jobService.getMyJobs(hrEmail));
+    }
+
+    // Get job by ID
+    @GetMapping("/{id:\\d+}")
     public ResponseEntity<JobResponse> getJobById(
             @PathVariable Long id) {
 
