@@ -9,24 +9,31 @@ import org.springframework.stereotype.Repository;
 
 import com.hrportal.entity.Resume;
 
-/**
- * Repository for managing candidate resume records.
- */
 @Repository
 public interface ResumeRepository extends JpaRepository<Resume, Long> {
 
-    // Fetch all resume versions of a candidate, newest first.
+    // Fetch only non-deleted resume versions, newest first.
+    List<Resume> findByCandidateIdAndDeletedFalseOrderByUploadedAtDesc(Long candidateId);
+
+    // Fetch the latest active and non-deleted resume.
+    Optional<Resume> findFirstByCandidateIdAndActiveTrueAndDeletedFalseOrderByUploadedAtDesc(
+            Long candidateId);
+
+    // Fetch the highest uploaded non-deleted resume version.
+    Optional<Resume> findTopByCandidateIdAndDeletedFalseOrderByVersionDesc(Long candidateId);
+
+    // Check whether a non-deleted resume belongs to a candidate.
+    boolean existsByIdAndCandidateIdAndDeletedFalse(Long resumeId, Long candidateId);
+
+    // Fetch a non-deleted resume belonging to the candidate.
+    Optional<Resume> findByIdAndCandidateIdAndDeletedFalse(Long resumeId, Long candidateId);
+
+    // Fetch all resume versions, including deleted ones (for internal history).
     List<Resume> findByCandidateIdOrderByUploadedAtDesc(Long candidateId);
 
-    // Fetch the latest active resume of a candidate.
-    Optional<Resume> findFirstByCandidateIdAndActiveTrueOrderByUploadedAtDesc(Long candidateId);
-
-    // Fetch the highest uploaded resume version.
-    Optional<Resume> findTopByCandidateIdOrderByVersionDesc(Long candidateId);
-
-    // Check whether a resume belongs to a particular candidate.
-    boolean existsByIdAndCandidateId(Long resumeId, Long candidateId);
-
-    // Fetch a resume only if it belongs to the given candidate.
+    // Existing ownership lookup, including deleted records.
     Optional<Resume> findByIdAndCandidateId(Long resumeId, Long candidateId);
+
+    // Existing highest-version lookup, including deleted records.
+    Optional<Resume> findTopByCandidateIdOrderByVersionDesc(Long candidateId);
 }

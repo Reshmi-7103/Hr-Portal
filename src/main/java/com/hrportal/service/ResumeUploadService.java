@@ -24,10 +24,6 @@ import com.hrportal.entity.Resume;
 import com.hrportal.repository.CandidateRepository;
 import com.hrportal.repository.ResumeRepository;
 
-/**
- * Service responsible for candidate resume upload,
- * version history and secure resume download.
- */
 @Service
 public class ResumeUploadService {
 
@@ -44,10 +40,7 @@ public class ResumeUploadService {
 
         this.candidateRepository = candidateRepository;
         this.resumeRepository = resumeRepository;
-
-        this.storageDirectory = Paths.get(storagePath)
-                .toAbsolutePath()
-                .normalize();
+        this.storageDirectory = Paths.get(storagePath).toAbsolutePath().normalize();
     }
 
     /**
@@ -56,94 +49,67 @@ public class ResumeUploadService {
     @Transactional
     public Resume uploadResume(String email, MultipartFile file) {
 
-        // Validate candidate email.
         if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Candidate email is required.");
+            throw new IllegalArgumentException("Candidate email is required.");
         }
 
-        // Validate uploaded file.
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Please select a PDF resume to upload.");
+            throw new IllegalArgumentException("Please select a PDF resume to upload.");
         }
 
         if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException(
-                    "Resume file size cannot exceed 5 MB.");
+            throw new IllegalArgumentException("Resume file size cannot exceed 5 MB.");
         }
 
-        // Validate PDF file extension.
         String originalFileName = file.getOriginalFilename();
 
-        if (originalFileName == null
-                || !originalFileName.toLowerCase().endsWith(".pdf")) {
-
-            throw new IllegalArgumentException(
-                    "Only PDF resume files are allowed.");
+        if (originalFileName == null || !originalFileName.toLowerCase().endsWith(".pdf")) {
+            throw new IllegalArgumentException("Only PDF resume files are allowed.");
         }
 
-        // Validate actual PDF file signature.
         try (InputStream inputStream = file.getInputStream()) {
 
             byte[] signature = inputStream.readNBytes(5);
 
             if (signature.length != 5
-                    || !new String(signature, StandardCharsets.US_ASCII)
-                            .equals("%PDF-")) {
-
-                throw new IllegalArgumentException(
-                        "The uploaded file is not a valid PDF.");
+                    || !new String(signature, StandardCharsets.US_ASCII).equals("%PDF-")) {
+                throw new IllegalArgumentException("The uploaded file is not a valid PDF.");
             }
 
         } catch (IOException exception) {
-
-            throw new IllegalStateException(
-                    "Unable to read the uploaded resume file.",
-                    exception);
+            throw new IllegalStateException("Unable to read the uploaded resume file.", exception);
         }
 
-        // Find authenticated candidate.
         Candidate candidate = findCandidate(email);
 
-        // Calculate the next resume version.
         int nextVersion = resumeRepository
                 .findTopByCandidateIdOrderByVersionDesc(candidate.getId())
                 .map(resume -> resume.getVersion() + 1)
                 .orElse(1);
 
-        // Generate a unique server-side filename.
         String storedFileName = UUID.randomUUID() + ".pdf";
 
-        Path destination = storageDirectory
-                .resolve(storedFileName)
-                .normalize();
+        Path destination = storageDirectory.resolve(storedFileName).normalize();
 
-        // Ensure the file stays inside the configured directory.
         if (!destination.startsWith(storageDirectory)) {
-            throw new IllegalStateException(
-                    "Invalid resume storage location.");
+            throw new IllegalStateException("Invalid resume storage location.");
         }
 
         boolean fileStored = false;
 
         try {
 
-            // Create storage directory if it does not exist.
             Files.createDirectories(storageDirectory);
 
-            // Store the PDF using a properly closed input stream.
             try (InputStream inputStream = file.getInputStream()) {
                 Files.copy(inputStream, destination);
             }
 
             fileStored = true;
 
-            // Mark previous resumes as inactive.
-            List<Resume> previousResumes =
-                    resumeRepository
-                            .findByCandidateIdOrderByUploadedAtDesc(
-                                    candidate.getId());
+            // Mark only non-deleted previous resumes as inactive.
+            List<Resume> previousResumes = resumeRepository
+                    .findByCandidateIdAndDeletedFalseOrderByUploadedAtDesc(candidate.getId());
 
             for (Resume previousResume : previousResumes) {
                 previousResume.setActive(false);
@@ -151,33 +117,27 @@ public class ResumeUploadService {
 
             resumeRepository.saveAll(previousResumes);
 
-            // Create new resume metadata.
             Resume resume = new Resume();
 
             resume.setCandidate(candidate);
-            resume.setOriginalFileName(
-                    sanitizeFileName(originalFileName));
+            resume.setOriginalFileName(sanitizeFileName(originalFileName));
             resume.setStoredFileName(storedFileName);
             resume.setContentType("application/pdf");
             resume.setFileSize(file.getSize());
             resume.setVersion(nextVersion);
             resume.setActive(true);
+            resume.setDeleted(false);
 
-            // Save resume metadata in PostgreSQL.
             return resumeRepository.save(resume);
 
         } catch (IOException exception) {
 
-            // Delete stored file if upload processing fails.
             deleteStoredFile(destination, fileStored);
 
-            throw new IllegalStateException(
-                    "Unable to store the resume file.",
-                    exception);
+            throw new IllegalStateException("Unable to store the resume file.", exception);
 
         } catch (RuntimeException exception) {
 
-            // Clean up file if database processing fails.
             deleteStoredFile(destination, fileStored);
 
             throw exception;
@@ -185,7 +145,7 @@ public class ResumeUploadService {
     }
 
     /**
-     * Returns all resume versions belonging to the authenticated candidate.
+     * Returns only non-deleted resume versions of the authenticated candidate.
      */
     @Transactional(readOnly = true)
     public List<ResumeResponse> getMyResumes(String email) {
@@ -198,9 +158,9 @@ public class ResumeUploadService {
         System.out.println("Candidate found: " + candidate.getId());
 
         List<Resume> resumes = resumeRepository
-                .findByCandidateIdOrderByUploadedAtDesc(candidate.getId());
+                .findByCandidateIdAndDeletedFalseOrderByUploadedAtDesc(candidate.getId());
 
-        System.out.println("Total resumes: " + resumes.size());
+        System.out.println("Total visible resumes: " + resumes.size());
 
         List<ResumeResponse> response = resumes.stream()
                 .map(this::mapToResponse)
@@ -213,37 +173,73 @@ public class ResumeUploadService {
     }
 
     /**
-     * Downloads a resume only after verifying candidate ownership.
+     * Downloads a resume after verifying candidate ownership.
+     * Historical application resumes remain available even if soft-deleted.
      */
     @Transactional(readOnly = true)
     public Resource downloadResume(String email, Long resumeId) {
 
         if (resumeId == null) {
-            throw new IllegalArgumentException(
-                    "Resume ID is required.");
+            throw new IllegalArgumentException("Resume ID is required.");
         }
 
         Candidate candidate = findCandidate(email);
 
-        // Fetch only a resume belonging to this candidate.
         Resume resume = resumeRepository
                 .findByIdAndCandidateId(resumeId, candidate.getId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Resume not found for this candidate."));
 
-        // Resolve the stored file safely.
-        Path filePath = storageDirectory
-                .resolve(resume.getStoredFileName())
-                .normalize();
+        Path filePath = storageDirectory.resolve(resume.getStoredFileName()).normalize();
 
-        if (!filePath.startsWith(storageDirectory)
-                || !Files.isRegularFile(filePath)) {
-
-            throw new IllegalStateException(
-                    "Resume file is not available on the server.");
+        if (!filePath.startsWith(storageDirectory) || !Files.isRegularFile(filePath)) {
+            throw new IllegalStateException("Resume file is not available on the server.");
         }
 
         return new FileSystemResource(filePath);
+    }
+
+    /**
+     * Soft-deletes a resume without removing its database record or PDF file.
+     * This preserves existing job application references.
+     */
+    @Transactional
+    public void deleteResume(String email, Long resumeId) {
+
+        if (resumeId == null) {
+            throw new IllegalArgumentException("Resume ID is required.");
+        }
+
+        Candidate candidate = findCandidate(email);
+
+        Resume resume = resumeRepository
+                .findByIdAndCandidateIdAndDeletedFalse(resumeId, candidate.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Resume not found for this candidate."));
+
+        boolean wasActive = Boolean.TRUE.equals(resume.getActive());
+
+        // Mark as deleted instead of physically deleting the record.
+        resume.setDeleted(true);
+        resume.setActive(false);
+
+        resumeRepository.save(resume);
+
+        // If the deleted resume was active, activate the latest remaining one.
+        if (wasActive) {
+
+            List<Resume> remainingResumes = resumeRepository
+                    .findByCandidateIdAndDeletedFalseOrderByUploadedAtDesc(candidate.getId());
+
+            if (!remainingResumes.isEmpty()) {
+
+                Resume latestResume = remainingResumes.get(0);
+
+                latestResume.setActive(true);
+
+                resumeRepository.save(latestResume);
+            }
+        }
     }
 
     /**
@@ -269,12 +265,10 @@ public class ResumeUploadService {
     private Candidate findCandidate(String email) {
 
         if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Candidate email is required.");
+            throw new IllegalArgumentException("Candidate email is required.");
         }
 
-        return candidateRepository
-                .findByEmail(email.trim().toLowerCase())
+        return candidateRepository.findByEmail(email.trim().toLowerCase())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Candidate account not found."));
     }
@@ -284,15 +278,14 @@ public class ResumeUploadService {
      */
     private String sanitizeFileName(String originalFileName) {
 
-        String normalizedFileName =
-                originalFileName.replace("\\", "/");
+        String normalizedFileName = originalFileName.replace("\\", "/");
 
         return normalizedFileName.substring(
                 normalizedFileName.lastIndexOf("/") + 1);
     }
 
     /**
-     * Deletes a newly stored file when processing fails.
+     * Deletes a newly stored file when upload processing fails.
      */
     private void deleteStoredFile(Path filePath, boolean fileStored) {
 

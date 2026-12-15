@@ -2,6 +2,7 @@
 package com.hrportal.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -28,131 +29,125 @@ import com.hrportal.service.ResumeUploadService;
 @CrossOrigin(origins = "http://localhost:5173")
 public class ResumeController {
 
-    private final ResumeUploadService resumeUploadService;
-    private final ResumeTextExtractionService resumeTextExtractionService;
-    private final ResumeSkillExtractionService resumeSkillExtractionService;
+	private final ResumeUploadService resumeUploadService;
+	private final ResumeTextExtractionService resumeTextExtractionService;
+	private final ResumeSkillExtractionService resumeSkillExtractionService;
 
-    public ResumeController(
-            ResumeUploadService resumeUploadService,
-            ResumeTextExtractionService resumeTextExtractionService,
-            ResumeSkillExtractionService resumeSkillExtractionService) {
+	public ResumeController(ResumeUploadService resumeUploadService,
+			ResumeTextExtractionService resumeTextExtractionService,
+			ResumeSkillExtractionService resumeSkillExtractionService) {
 
-        this.resumeUploadService = resumeUploadService;
-        this.resumeTextExtractionService = resumeTextExtractionService;
-        this.resumeSkillExtractionService = resumeSkillExtractionService;
-    }
+		this.resumeUploadService = resumeUploadService;
+		this.resumeTextExtractionService = resumeTextExtractionService;
+		this.resumeSkillExtractionService = resumeSkillExtractionService;
+	}
 
-    /**
-     * Uploads a PDF resume for the authenticated candidate.
-     */
-    @PostMapping("/upload")
-    public ResponseEntity<ResumeResponse> uploadResume(
-            @RequestParam("file") MultipartFile file,
-            Authentication authentication) {
+	/**
+	 * Uploads a PDF resume for the authenticated candidate.
+	 */
+	@PostMapping("/upload")
+	public ResponseEntity<ResumeResponse> uploadResume(@RequestParam("file") MultipartFile file,
+			Authentication authentication) {
 
-        String email = authentication.getName();
+		String email = authentication.getName();
 
-        Resume resume = resumeUploadService.uploadResume(email, file);
+		Resume resume = resumeUploadService.uploadResume(email, file);
 
-        ResumeResponse response = new ResumeResponse();
+		ResumeResponse response = new ResumeResponse();
 
-        response.setId(resume.getId());
-        response.setOriginalFileName(resume.getOriginalFileName());
-        response.setFileSize(resume.getFileSize());
-        response.setVersion(resume.getVersion());
-        response.setActive(resume.getActive());
-        response.setUploadedAt(resume.getUploadedAt());
+		response.setId(resume.getId());
+		response.setOriginalFileName(resume.getOriginalFileName());
+		response.setFileSize(resume.getFileSize());
+		response.setVersion(resume.getVersion());
+		response.setActive(resume.getActive());
+		response.setUploadedAt(resume.getUploadedAt());
 
-        return ResponseEntity.ok(response);
-    }
+		return ResponseEntity.ok(response);
+	}
 
-    /**
-     * Returns the complete resume history of the authenticated candidate.
-     * Supports both /resumes and /resumes/
-     */
-    @GetMapping({"", "/"})
-    public ResponseEntity<List<ResumeResponse>> getMyResumes(
-            Authentication authentication) {
+	/**
+	 * Returns the complete resume history of the authenticated candidate. Supports
+	 * both /resumes and /resumes/
+	 */
+	@GetMapping({ "", "/" })
+	public ResponseEntity<List<ResumeResponse>> getMyResumes(Authentication authentication) {
 
-        System.out.println("========== RESUME CONTROLLER HIT ==========");
+		System.out.println("========== RESUME CONTROLLER HIT ==========");
 
-        String email = authentication.getName();
+		String email = authentication.getName();
 
-        List<ResumeResponse> resumes =
-                resumeUploadService.getMyResumes(email);
+		List<ResumeResponse> resumes = resumeUploadService.getMyResumes(email);
 
-        return ResponseEntity.ok(resumes);
-    }
+		return ResponseEntity.ok(resumes);
+	}
 
-    /**
-     * Downloads a resume after verifying candidate ownership.
-     */
-    @GetMapping("/{resumeId}/download")
-    public ResponseEntity<Resource> downloadResume(
-            @PathVariable Long resumeId,
-            Authentication authentication) {
+	/**
+	 * Deletes a resume belonging to the authenticated candidate.
+	 */
+	@DeleteMapping("/{resumeId}")
+	public ResponseEntity<Map<String, String>> deleteResume(@PathVariable Long resumeId,
+			Authentication authentication) {
 
-        String email = authentication.getName();
+		String email = authentication.getName();
 
-        Resource resource =
-                resumeUploadService.downloadResume(email, resumeId);
+		resumeUploadService.deleteResume(email, resumeId);
 
-        HttpHeaders headers = new HttpHeaders();
+		return ResponseEntity.ok(Map.of("message", "Resume deleted successfully."));
+	}
 
-        headers.setContentType(MediaType.APPLICATION_PDF);
+	/**
+	 * Downloads a resume after verifying candidate ownership.
+	 */
+	@GetMapping("/{resumeId}/download")
+	public ResponseEntity<Resource> downloadResume(@PathVariable Long resumeId, Authentication authentication) {
 
-        headers.setContentDisposition(
-                ContentDisposition.attachment()
-                        .filename(resource.getFilename())
-                        .build());
+		String email = authentication.getName();
 
-        return ResponseEntity.ok()
-                .headers(headers)
-                .body(resource);
-    }
+		Resource resource = resumeUploadService.downloadResume(email, resumeId);
 
-    /**
-     * Extracts readable text from the candidate's PDF resume.
-     */
-    @GetMapping("/{resumeId}/extract-text")
-    public ResponseEntity<ResumeTextResponse> extractResumeText(
-            @PathVariable Long resumeId,
-            Authentication authentication) {
+		HttpHeaders headers = new HttpHeaders();
 
-        String email = authentication.getName();
+		headers.setContentType(MediaType.APPLICATION_PDF);
 
-        String extractedText =
-                resumeTextExtractionService.extractResumeText(
-                        email, resumeId);
+		headers.setContentDisposition(ContentDisposition.attachment().filename(resource.getFilename()).build());
 
-        ResumeTextResponse response = new ResumeTextResponse();
+		return ResponseEntity.ok().headers(headers).body(resource);
+	}
 
-        response.setResumeId(resumeId);
-        response.setExtractedText(extractedText);
+	/**
+	 * Extracts readable text from the candidate's PDF resume.
+	 */
+	@GetMapping("/{resumeId}/extract-text")
+	public ResponseEntity<ResumeTextResponse> extractResumeText(@PathVariable Long resumeId,
+			Authentication authentication) {
 
-        return ResponseEntity.ok(response);
-    }
+		String email = authentication.getName();
 
-    /**
-     * Identifies technical skills from the candidate's PDF resume.
-     */
-    @GetMapping("/{resumeId}/extract-skills")
-    public ResponseEntity<ResumeSkillsResponse> extractResumeSkills(
-            @PathVariable Long resumeId,
-            Authentication authentication) {
+		String extractedText = resumeTextExtractionService.extractResumeText(email, resumeId);
 
-        String email = authentication.getName();
+		ResumeTextResponse response = new ResumeTextResponse();
 
-        String resumeText =
-                resumeTextExtractionService.extractResumeText(
-                        email, resumeId);
+		response.setResumeId(resumeId);
+		response.setExtractedText(extractedText);
 
-        List<String> skills =
-                resumeSkillExtractionService.extractSkills(resumeText);
+		return ResponseEntity.ok(response);
+	}
 
-        ResumeSkillsResponse response =
-                new ResumeSkillsResponse(resumeId, skills);
+	/**
+	 * Identifies technical skills from the candidate's PDF resume.
+	 */
+	@GetMapping("/{resumeId}/extract-skills")
+	public ResponseEntity<ResumeSkillsResponse> extractResumeSkills(@PathVariable Long resumeId,
+			Authentication authentication) {
 
-        return ResponseEntity.ok(response);
-    }
+		String email = authentication.getName();
+
+		String resumeText = resumeTextExtractionService.extractResumeText(email, resumeId);
+
+		List<String> skills = resumeSkillExtractionService.extractSkills(resumeText);
+
+		ResumeSkillsResponse response = new ResumeSkillsResponse(resumeId, skills);
+
+		return ResponseEntity.ok(response);
+	}
 }

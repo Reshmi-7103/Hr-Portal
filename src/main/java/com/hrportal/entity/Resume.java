@@ -14,10 +14,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-/**
- * Entity for storing candidate resume metadata.
- * Each uploaded resume is stored as a separate version.
- */
 @Entity
 @Table(name = "candidate_resumes")
 public class Resume {
@@ -39,7 +35,7 @@ public class Resume {
     @Column(nullable = false, unique = true)
     private String storedFileName;
 
-    // File content type, for example application/pdf
+    // File content type
     @Column(nullable = false)
     private String contentType;
 
@@ -47,7 +43,7 @@ public class Resume {
     @Column(nullable = false)
     private Long fileSize;
 
-    // Resume version number for this candidate
+    // Resume version number
     @Column(nullable = false)
     private Integer version;
 
@@ -55,17 +51,26 @@ public class Resume {
     @Column(nullable = false)
     private Boolean active = true;
 
+    // Indicates whether candidate has deleted this resume
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private Boolean deleted = false;
+
     // Upload timestamp
     @Column(nullable = false)
     private LocalDateTime uploadedAt;
 
-    // Set upload time before saving
     @PrePersist
     public void onCreate() {
         uploadedAt = LocalDateTime.now();
-    }
 
-    // Getters and setters
+        if (active == null) {
+            active = true;
+        }
+
+        if (deleted == null) {
+            deleted = false;
+        }
+    }
 
     public Long getId() {
         return id;
@@ -129,6 +134,14 @@ public class Resume {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    public Boolean getDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(Boolean deleted) {
+        this.deleted = deleted;
     }
 
     public LocalDateTime getUploadedAt() {
